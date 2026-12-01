@@ -1,0 +1,38 @@
+name: Daily 3x Background SEO Bot
+
+on:
+  schedule:
+    # Runs 3 times daily in IST: 06:00 AM, 02:00 PM, 08:30 PM IST
+    - cron: "30 0 * * *"
+    - cron: "30 8 * * *"
+    - cron: "0 15 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  run-seo-bot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Dependencies
+        run: npm install
+
+      - name: Run SEO Bot
+        run: node seo-bot.js
+
+      - name: Commit Updated SEO Files
+        run: |
+          git config user.name "GandhiBazar-SEO-Bot"
+          git config user.email "bot@gandhi-bazar-satta.com"
+          git add sitemap.xml robots.txt seo-pulse.json
+          git diff --cached --quiet || git commit -m "Auto Daily SEO & Sitemap Update"
+          git push
