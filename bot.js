@@ -12,7 +12,7 @@ function cleanName(str) {
     .trim();
 }
 
-// STRICT WHITELIST (76 Games — GANDHI BAZAAR & new Admin/Staff games excluded)
+// STRICT WHITELIST: 113 Source Games (GANDHI BAZAAR & New Admin/Staff Games Excluded!)
 const RAW_GAMES = [
   { name: "NOIDA KING",        key: "noida_king",        time: "01:15 AM" },
   { name: "BIKANER SUPER",     key: "bikaner_super",     time: "02:20 AM" },
@@ -24,6 +24,26 @@ const RAW_GAMES = [
   { name: "SUPER KING",        key: "super_king",        time: "01:45 PM" },
   { name: "MATKA SONE KA",     key: "matka_sone_ka",     time: "01:55 PM" },
   { name: "U.P KING",          key: "up_king",           time: "02:00 PM", aliases: ["UP KING", "U P KING"] },
+  { name: "AGRA BAZAR",        key: "agra_bazar",        time: "02:00 PM" },
+  { name: "RAJDHANI JAIPUR",   key: "rajdhani_jaipur",   time: "02:00 PM" },
+  { name: "JANTA CITY",        key: "janta_city",        time: "02:00 PM" },
+  { name: "MUMBAI BAZAAR",     key: "mumbai_bazaar",     time: "02:00 PM", aliases: ["MUMBAI BAZAR"] },
+  { name: "UJALA SUPER",       key: "ujala_super",       time: "02:00 PM" },
+  { name: "NEW JAIPUR KING",   key: "new_jaipur_king",   time: "02:00 PM" },
+  { name: "BURJ KHALIFA - BK", key: "burj_khalifa_bk",   time: "02:10 PM", aliases: ["BURJ KHALIFA BK"] },
+  { name: "SHREE GANGA NAGAR", key: "shree_ganga_nagar", time: "02:10 PM", aliases: ["SHRI GANGA NAGAR"] },
+  { name: "KHATU DARBAR",      key: "khatu_darbar",      time: "02:10 PM" },
+  { name: "MATKA KING",        key: "matka_king",        time: "02:15 PM" },
+  { name: "JD DURGA",          key: "jd_durga",          time: "02:15 PM" },
+  { name: "JAIPUR KING",       key: "jaipur_king",       time: "02:20 PM" },
+  { name: "KALKA BAZAR",       key: "kalka_bazar",       time: "02:30 PM" },
+  { name: "SAVERA",            key: "savera",            time: "02:30 PM" },
+  { name: "SUPER DELHI",       key: "super_delhi",       time: "02:30 PM" },
+  { name: "DELHI CITY",        key: "delhi_city",        time: "02:30 PM" },
+  { name: "DEEP SAGAR",        key: "deep_sagar",        time: "02:40 PM" },
+  { name: "DELHI DREAM",       key: "delhi_dream",       time: "02:40 PM" },
+  { name: "SUPER TAJ",         key: "super_taj",         time: "02:40 PM" },
+  { name: "MEERUT METRO",      key: "meerut_metro",      time: "02:45 PM" },
   { name: "DELHI BAZAR",       key: "delhi_bazar",       time: "03:00 PM", aliases: ["DELHI BAZAAR"] },
   { name: "MEERUT CITY",       key: "meerut_city",       time: "03:00 PM" },
   { name: "MOHALI",            key: "mohali",            time: "03:00 PM" },
@@ -32,8 +52,25 @@ const RAW_GAMES = [
   { name: "CHENNAI",           key: "chennai",           time: "03:05 PM" },
   { name: "ROYAL CHALLENGE",   key: "royal_challenge",   time: "03:10 PM" },
   { name: "TAJ",               key: "taj",               time: "03:15 PM" },
+  { name: "SUPER BAZAR",       key: "super_bazar",       time: "03:15 PM" },
+  { name: "DELHI BAZAR DAY",   key: "delhi_bazar_day",   time: "03:15 PM" },
+  { name: "MAA BHAGWATI",      key: "maa_bhagwati",      time: "03:30 PM" },
+  { name: "ANARKALI",          key: "anarkali",          time: "03:30 PM" },
+  { name: "DUBAI DELHI",       key: "dubai_delhi",       time: "03:45 PM" },
+  { name: "UDAAN KING",        key: "udaan_king",        time: "04:00 PM" },
+  { name: "CHAND TARA",        key: "chand_tara",        time: "04:00 PM" },
+  { name: "SHIV SHAKTI",       key: "shiv_shakti",       time: "04:05 PM" },
   { name: "SHRI GANESH",       key: "shri_ganesh",       time: "04:30 PM", aliases: ["SHREE GANESH"] },
+  { name: "GHAZIABAD DIN",     key: "ghaziabad_din",     time: "04:35 PM" },
+  { name: "SHRI NAGAR",        key: "shri_nagar",        time: "04:35 PM", aliases: ["SHREE NAGAR"] },
+  { name: "DS NUMBER 1",       key: "ds_number_1",       time: "05:00 PM" },
+  { name: "MAHALAXMI BAZAR",   key: "mahalaxmi_bazar",   time: "05:05 PM", aliases: ["MAHALAKSHMI BAZAR"] },
+  { name: "AHMEDABAD",         key: "ahmedabad",         time: "05:10 PM" },
+  { name: "MAHARAJ",           key: "maharaj",           time: "05:15 PM" },
+  { name: "UTTARAKHAND - UK",  key: "uttarakhand_uk",    time: "05:30 PM", aliases: ["UTTARAKHAND UK"] },
   { name: "FARIDABAD",         key: "faridabad",         time: "06:00 PM" },
+  { name: "OLD FARIDABAD",     key: "old_faridabad",     time: "06:00 PM" },
+  { name: "DESAWAR SAAM",      key: "desawar_saam",      time: "06:00 PM", aliases: ["DESAWER SAAM", "DISAWAR SAAM"] },
   { name: "CHANDIGARH",        key: "chandigarh",        time: "07:00 PM" },
   { name: "PUNJAB KING",       key: "punjab_king",       time: "07:15 PM" },
   { name: "NEELKANTH",         key: "neelkanth",         time: "07:20 PM" },
@@ -92,7 +129,6 @@ const RAW_GAMES = [
   { name: "CHOTI GALI",        key: "choti_gali",        time: "11:50 PM", aliases: ["CHHOTI GALI"] }
 ];
 
-// Build exact normalized lookup map (NO partial matching!)
 const WHITELIST_MAP = new Map();
 for (const g of RAW_GAMES) {
   WHITELIST_MAP.set(cleanName(g.name), g);
@@ -164,7 +200,6 @@ async function runBot() {
 
   const $ = cheerio.load(resp.data);
 
-  // Remove Monthly/Yearly Chart tables completely
   $("table").each((_, tbl) => {
     const firstHeader = $(tbl).find("th, tr").first().text().toUpperCase();
     if (firstHeader.includes("DATE") || firstHeader.includes("JAN") || firstHeader.includes("DSWR")) {
@@ -179,7 +214,6 @@ async function runBot() {
 
   const parsedRows = [];
 
-  // Method A: Table rows (<tr> with >= 3 <td>)
   $("tr").each((_, row) => {
     const tds = $(row).find("td");
     if (tds.length < 3) return;
@@ -190,13 +224,11 @@ async function runBot() {
     parsedRows.push({ rawName, todayVal });
   });
 
-  // Method B: Div rows (for flexbox/grid boards)
   $("div").each((_, div) => {
     const children = $(div).children("div, span, p");
     if (children.length < 3 || children.length > 5) return;
     const firstText = children.eq(0).text();
     if (!/at\s+\d{1,2}:\d{2}\s*(AM|PM)/i.test(firstText)) return;
-    // Skip wrapper containers that have nested draw rows inside
     if ((firstText.match(/at\s+\d{1,2}:\d{2}\s*(AM|PM)/gi) || []).length > 1) return;
     const rawName = firstText.split(/at\s+\d{1,2}:\d{2}\s*(AM|PM)/i)[0];
     const todayVal = children.eq(children.length - 1).text().replace(/\s+/g, "").trim();
@@ -214,7 +246,7 @@ async function runBot() {
 
     const cfg = WHITELIST_MAP.get(cName);
     if (cfg) {
-      matchedResults.set(cfg.key, { cfg, numVal: row.todayVal, sourceName: cName });
+      matchedResults.set(cfg.key, { cfg, numVal: row.todayVal });
     } else {
       unmatchedWithNumber.push(`${cName} = ${row.todayVal}`);
     }
@@ -222,7 +254,7 @@ async function runBot() {
 
   console.log(`Matched whitelist games with 2-digit Today result: ${matchedResults.size}`);
   if (unmatchedWithNumber.length > 0) {
-    console.log(`[INFO - Ignored/Unmatched on source]: ${unmatchedWithNumber.slice(0, 20).join(" | ")}`);
+    console.log(`[INFO - Ignored/Unmatched]: ${unmatchedWithNumber.join(" | ")}`);
   }
 
   if (matchedResults.size === 0) return;
