@@ -1,0 +1,14 @@
+{
+  "name": "gandhi-bazar-auto-bot",
+  "version": "1.0.0",
+  "description": "Strict Zero-Mistake Satta Result & Daily SEO Bot for gandhi-bazar-satta.com",
+  "main": "bot.js",
+  "scripts": {
+    "bot": "node bot.js",
+    "seo": "node seo-bot.js"
+  },
+  "dependencies": {
+    "axios": "^1.7.7",
+    "cheerio": "^1.0.0"
+  }
+}
