@@ -1,7 +1,10 @@
 const axios = require("axios");
 const cheerio = require("cheerio");
 
-const SOURCE_URL = "https://satta-king-fast.com/";
+const SOURCE_URLS = [
+  "https://satta-king-fast.com/",
+  "https://satta-king-fast.com/shri-ganesh/satta-result-chart/sg/"
+];
 const FIREBASE_DB_URL = "https://gnb1-81da9-default-rtdb.firebaseio.com";
 
 function cleanName(str) {
@@ -12,7 +15,7 @@ function cleanName(str) {
     .trim();
 }
 
-// STRICT WHITELIST: 113 Source Games (GANDHI BAZAAR & New Admin/Staff Games Excluded!)
+// STRICT WHITELIST: 113 Source Games (GANDHI BAZAAR & new Admin/Staff games excluded)
 const RAW_GAMES = [
   { name: "NOIDA KING",        key: "noida_king",        time: "01:15 AM" },
   { name: "BIKANER SUPER",     key: "bikaner_super",     time: "02:20 AM" },
@@ -167,11 +170,11 @@ function parseTimeToMinutes(timeStr) {
   if (ap === "AM" && hh === 12) hh = 0;
   return hh * 60 + mm;
 }
-function verifySourceHasTodayDate(pageText, istNow) {
-  const mName = MONTHS_FULL[istNow.getMonth()];
-  const day = istNow.getDate();
-  const yr = istNow.getFullYear();
-  const dayShort = DAYS_SHORT[istNow.getDay()];
+function verifyDateOnPage(pageText, dObj) {
+  const mName = MONTHS_FULL[dObj.getMonth()];
+  const day = dObj.getDate();
+  const yr = dObj.getFullYear();
+  const dayShort = DAYS_SHORT[dObj.getDay()];
   const ord = getOrdinal(day);
   const checks = [
     `${mName} ${pad2(day)}, ${yr}`,
@@ -183,23 +186,10 @@ function verifySourceHasTodayDate(pageText, istNow) {
   return checks.some(c => lower.includes(c.toLowerCase()));
 }
 
-async function runBot() {
-  const istNow = getISTNow();
-  const todayStr = formatYYYYMMDD(istNow);
-  const nowMins = istNow.getHours() * 60 + istNow.getMinutes();
+function parseSourceHtml(html) {
+  const $ = cheerio.load(html);
 
-  console.log(`[BOT START] IST Time: ${todayStr} ${pad2(istNow.getHours())}:${pad2(istNow.getMinutes())}`);
-
-  const resp = await axios.get(SOURCE_URL, {
-    timeout: 20000,
-    headers: {
-      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
-      "Accept": "text/html,application/xhtml+xml"
-    }
-  });
-
-  const $ = cheerio.load(resp.data);
-
+  // Strictly remove Monthly/Yearly Chart tables
   $("table").each((_, tbl) => {
     const firstHeader = $(tbl).find("th, tr").first().text().toUpperCase();
     if (firstHeader.includes("DATE") || firstHeader.includes("JAN") || firstHeader.includes("DSWR")) {
@@ -207,12 +197,8 @@ async function runBot() {
     }
   });
 
-  if (!verifySourceHasTodayDate($("body").text(), istNow)) {
-    console.log("⚠️ Source page does not show Today's IST date yet. Exiting safely.");
-    return;
-  }
-
-  const parsedRows = [];
+  const bodyText = $("body").text();
+  const rows = [];
 
   $("tr").each((_, row) => {
     const tds = $(row).find("td");
@@ -220,8 +206,9 @@ async function runBot() {
     const infoText = tds.eq(0).text();
     if (!/at\s+\d{1,2}:\d{2}\s*(AM|PM)/i.test(infoText)) return;
     const rawName = infoText.split(/at\s+\d{1,2}:\d{2}\s*(AM|PM)/i)[0];
+    const yestVal = tds.eq(tds.length - 2).text().replace(/\s+/g, "").trim();
     const todayVal = tds.eq(tds.length - 1).text().replace(/\s+/g, "").trim();
-    parsedRows.push({ rawName, todayVal });
+    rows.push({ rawName, yestVal, todayVal });
   });
 
   $("div").each((_, div) => {
@@ -231,63 +218,111 @@ async function runBot() {
     if (!/at\s+\d{1,2}:\d{2}\s*(AM|PM)/i.test(firstText)) return;
     if ((firstText.match(/at\s+\d{1,2}:\d{2}\s*(AM|PM)/gi) || []).length > 1) return;
     const rawName = firstText.split(/at\s+\d{1,2}:\d{2}\s*(AM|PM)/i)[0];
+    const yestVal = children.eq(children.length - 2).text().replace(/\s+/g, "").trim();
     const todayVal = children.eq(children.length - 1).text().replace(/\s+/g, "").trim();
-    parsedRows.push({ rawName, todayVal });
+    rows.push({ rawName, yestVal, todayVal });
   });
 
-  console.log(`Total live draw rows parsed from source: ${parsedRows.length}`);
+  return { bodyText, rows };
+}
 
-  const matchedResults = new Map();
-  const unmatchedWithNumber = [];
+async function runBot() {
+  const istNow = getISTNow();
+  const istYest = new Date(istNow.getTime() - 86400000);
+  const todayStr = formatYYYYMMDD(istNow);
+  const yestStr = formatYYYYMMDD(istYest);
+  const nowMins = istNow.getHours() * 60 + istNow.getMinutes();
 
-  for (const row of parsedRows) {
-    const cName = cleanName(row.rawName.replace(/Record Chart.*/i, ""));
-    if (!/^\d{2}$/.test(row.todayVal)) continue;
+  console.log(`[PRO BOT START] Today IST: ${todayStr} | Yesterday IST: ${yestStr} | Time: ${pad2(istNow.getHours())}:${pad2(istNow.getMinutes())}`);
 
-    const cfg = WHITELIST_MAP.get(cName);
-    if (cfg) {
-      matchedResults.set(cfg.key, { cfg, numVal: row.todayVal });
-    } else {
-      unmatchedWithNumber.push(`${cName} = ${row.todayVal}`);
+  const todayMap = new Map();
+  const yestMap = new Map();
+  let verifiedTodayOnSource = false;
+  let verifiedYestOnSource = false;
+
+  for (const url of SOURCE_URLS) {
+    try {
+      const resp = await axios.get(url, {
+        timeout: 20000,
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+          "Accept": "text/html,application/xhtml+xml"
+        }
+      });
+
+      const { bodyText, rows } = parseSourceHtml(resp.data);
+      const hasToday = verifyDateOnPage(bodyText, istNow);
+      const hasYest = verifyDateOnPage(bodyText, istYest);
+      if (hasToday) verifiedTodayOnSource = true;
+      if (hasYest) verifiedYestOnSource = true;
+
+      console.log(`Fetched ${url} -> rows: ${rows.length}, hasToday: ${hasToday}, hasYest: ${hasYest}`);
+
+      for (const row of rows) {
+        const cName = cleanName(row.rawName.replace(/Record Chart.*/i, ""));
+        const cfg = WHITELIST_MAP.get(cName);
+        if (!cfg) continue;
+
+        if (hasToday && /^\d{2}$/.test(row.todayVal)) {
+          todayMap.set(cfg.key, { cfg, numVal: row.todayVal });
+        }
+        if (hasYest && /^\d{2}$/.test(row.yestVal)) {
+          yestMap.set(cfg.key, { cfg, numVal: row.yestVal });
+        }
+      }
+    } catch (e) {
+      console.warn(`⚠️ Failed fetching ${url}: ${e.message}`);
     }
   }
 
-  console.log(`Matched whitelist games with 2-digit Today result: ${matchedResults.size}`);
-  if (unmatchedWithNumber.length > 0) {
-    console.log(`[INFO - Ignored/Unmatched]: ${unmatchedWithNumber.join(" | ")}`);
+  if (!verifiedTodayOnSource && !verifiedYestOnSource) {
+    console.log("⚠️ Source pages do not match Today/Yesterday IST dates yet. Exiting safely.");
+    return;
   }
 
-  if (matchedResults.size === 0) return;
+  // Fetch existing Firebase records for Today & Yesterday
+  const [exTodayResp, exYestResp] = await Promise.all([
+    axios.get(`${FIREBASE_DB_URL}/records/${todayStr}.json`, { timeout: 10000 }),
+    axios.get(`${FIREBASE_DB_URL}/records/${yestStr}.json`, { timeout: 10000 })
+  ]);
+  const existingToday = exTodayResp.data || {};
+  const existingYest = exYestResp.data || {};
 
-  const existingResp = await axios.get(`${FIREBASE_DB_URL}/records/${todayStr}.json`, { timeout: 10000 });
-  const existingToday = existingResp.data || {};
+  const todayPatch = {};
+  const yestPatch = {};
 
-  let uploadedCount = 0;
-
-  for (const [gKey, item] of matchedResults.entries()) {
+  for (const [gKey, item] of todayMap.entries()) {
     const { cfg, numVal } = item;
     const drawMins = parseTimeToMinutes(cfg.time);
-
-    if (nowMins < drawMins - 1) {
-      console.log(`⏳ SKIP (Draw time ${cfg.time} not reached): ${cfg.name}`);
-      continue;
-    }
-
-    const already = existingToday[gKey];
-    if (already && /^\d{2}$/.test(String(already))) {
-      continue;
-    }
-
-    await axios.put(
-      `${FIREBASE_DB_URL}/records/${todayStr}/${gKey}.json`,
-      JSON.stringify(numVal),
-      { headers: { "Content-Type": "application/json" }, timeout: 10000 }
-    );
-    uploadedCount++;
-    console.log(`✅ UPLOADED: ${cfg.name} (${gKey}) = ${numVal} for ${todayStr}`);
+    if (nowMins < drawMins - 1) continue;
+    if (existingToday[gKey] && /^\d{2}$/.test(String(existingToday[gKey]))) continue;
+    todayPatch[gKey] = numVal;
   }
 
-  console.log(`[BOT DONE] Total New Results Uploaded: ${uploadedCount}`);
+  for (const [gKey, item] of yestMap.entries()) {
+    if (existingYest[gKey] && /^\d{2}$/.test(String(existingYest[gKey]))) continue;
+    yestPatch[gKey] = item.numVal;
+  }
+
+  const tCount = Object.keys(todayPatch).length;
+  const yCount = Object.keys(yestPatch).length;
+
+  if (tCount > 0) {
+    await axios.patch(`${FIREBASE_DB_URL}/records/${todayStr}.json`, todayPatch, {
+      headers: { "Content-Type": "application/json" }, timeout: 10000
+    });
+    console.log(`✅ TODAY (${todayStr}) BATCH UPLOADED (${tCount}):`, JSON.stringify(todayPatch));
+  }
+  if (yCount > 0) {
+    await axios.patch(`${FIREBASE_DB_URL}/records/${yestStr}.json`, yestPatch, {
+      headers: { "Content-Type": "application/json" }, timeout: 10000
+    });
+    console.log(`✅ YESTERDAY (${yestStr}) BATCH UPLOADED (${yCount}):`, JSON.stringify(yestPatch));
+  }
+
+  if (tCount === 0 && yCount === 0) {
+    console.log("ℹ️ All available Today & Yesterday results are already up to date.");
+  }
 }
 
 runBot().catch(err => {
